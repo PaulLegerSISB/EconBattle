@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Paul Bucks: Boss Rush Wide</title>
+    <style>
+        /* BASE LAYOUT - NO SCROLLING */
+        body { 
+            background: #000; 
+            color: white; 
+            font-family: 'Courier New', monospace; 
+            text-align: center; 
+            margin: 0; 
+            padding: 0; 
+            height: 100vh; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; /* Centers game vertically */
+            overflow: hidden; /* Prevents scrollbars */
+        }
+
+        /* SCREENS */
+        .screen { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: #000; display: flex; flex-direction: column; 
+            justify-content: center; align-items: center; z-index: 100; 
+        }
+
+        /* WIDER GAME BOX */
+        .box { 
+            background: #1a202c; 
+            padding: 10px 20px; 
+            border-radius: 8px; 
+            border: 2px solid #4a5568; 
+            margin-bottom: 8px; 
+            max-width: 1200px; /* Much wider for laptops */
+            width: 95%; 
+            margin-left: auto; 
+            margin-right: auto;
+            box-sizing: border-box;
+        }
+        
+        /* TEAM STATS ROW */
+        .stats { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; width: 95%; max-width: 1200px; margin: 0 auto 10px auto; }
+        .team { 
+            border: 1px solid #4a5568; 
+            padding: 5px; 
+            border-radius: 5px; 
+            flex: 1; /* Equal width */
+            background: #000; 
+            transition: 0.3s; 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; /* Horizontal layout for stats */
+        }
+        .active { border: 3px solid #f6e05e; box-shadow: 0 0 15px #f6e05e; transform: scale(1.02); }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #4a5568; margin-right: 10px; }
+        
+        /* Compact HP Bar */
+        .hp-container { background: #4a5568; height: 15px; width: 100%; border-radius: 6px; overflow: hidden; margin: 5px 0; }
+        .hp-fill { background: #48bb78; height: 100%; width: 100%; transition: 0.5s ease; }
+        .boss-hp-fill { background: #e53e3e; height: 100%; width: 100%; transition: 0.5s ease; }
+
+        /* BUTTONS - LARGER FONT, LESS MARGIN */
+        .btn { 
+            display: block; 
+            width: 100%; 
+            padding: 12px 15px; 
+            margin: 6px 0; 
+            background: #2d3748; 
+            color: white; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            font-size: 20px; /* Large readable font */
+            border: none; 
+            border-bottom: 3px solid #000; 
+            text-align: left; 
+        }
+        .btn:hover { background: #4a5568; }
+        
+        /* LIFELINE BAR - 4 COLUMNS NOW */
+        .lifeline-bar { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr 1fr 1fr; /* 4 Equal Columns */
+            gap: 10px; 
+            margin-bottom: 5px; 
+        }
+        .life-btn { 
+            background: #805ad5; 
+            font-size: 16px; 
+            padding: 12px; 
+            text-align: center; 
+            margin: 0;
+            border-bottom: 4px solid #553c9a;
+        }
+        .gamble-btn { background: #d69e2e; color: black; border-bottom: 4px solid #975a16; }
+        .revive-btn { background: #38a169; grid-column: span 4; margin-top: 5px; }
+
+        #timer-box { font-size: 36px; color: #f56565; font-weight: bold; }
+        
+        /* BOSS SECTION LAYOUT */
+        .boss-row { display: flex; align-items: center; gap: 20px; }
+        .boss-info { flex-grow: 1; }
+
+        /* OVERLAYS */
+        #overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:#000; display:none; z-index:1000; justify-content:center; align-items:center; flex-direction:column; }
+        #overlay img { width:60%; height:60%; object-fit:contain; }
+        #overlay h1 { color: #f6e05e; font-size: 60px; text-shadow: 4px 4px #e53e3e; margin-bottom:20px; }
+        
+        #event-banner { position: fixed; top: 10%; left: 0; width: 100%; background: rgba(229, 62, 62, 0.95); color: white; padding: 15px; font-size: 30px; font-weight: bold; display: none; z-index: 500; border-y: 5px solid white; text-align:center; }
+
+        /* SCOREBOARD */
+        table { width: 90%; border-collapse: collapse; margin: 20px 0; font-size: 24px; }
+        th, td { border: 1px solid #4a5568; padding: 15px; text-align: center; }
+        
+        /* MENU GRID */
+        #menu-list { display:grid; grid-template-columns: 1fr 1fr; gap:15px; width:90%; max-width:1000px; max-height: 80vh; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <h1 id="overlay-text"></h1>
+        <img id="overlay-img" src="">
+    </div>
+    <div id="event-banner">⚠️ MINE?1? EVERY TEAM LOSES $50 ⚠️</div>
+
+    <audio id="boss-music" loop><source src="boss.mp3" type="audio/mpeg"></audio>
+    <audio id="fart-snd"><source src="fart.mp3" type="audio/mpeg"></audio>
+    <audio id="proud-snd"><source src="proud.mp3" type="audio/mpeg"></audio>
+
+    <div id="score-screen" class="screen" style="display:none;">
+        <h1 id="score-title" style="font-size:50px; color:#63b3ed;">CAMPAIGN COMPLETE</h1>
+        <table id="score-table">
+            <thead><tr><th>Team</th><th>Final Paul Bucks</th><th>Status</th></tr></thead>
+            <tbody id="score-body"></tbody>
+        </table>
+        <button class="btn" style="width:60%; text-align:center; background:#48bb78; margin-top:20px;" onclick="location.reload()">RETURN HOME</button>
+    </div>
+
+    <div id="menu-screen" class="screen">
+        <h1 style="color:#63b3ed; font-size:50px; margin-bottom: 30px;">IGCSE ECONOMICS: BOSS RUSH</h1>
+        <div id="menu-list"></div>
+    </div>
+
+    <div id="game-ui" style="display:none; width: 100%;">
+        
+        <div class="stats" id="team-area"></div>
+
+        <div class="box" style="border-color: #e53e3e; background: #2d0000;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div id="round-display" style="color:#f6e05e; font-weight:bold; font-size:28px;">ROUND 1/3</div>
+                <div id="timer-box">⏰ <span id="time-left">20</span>s</div>
+            </div>
+            
+            <div class="lifeline-bar">
+                <button class="btn life-btn" onclick="buyTime()">+20s<br>($100)</button>
+                <button class="btn life-btn" onclick="buyHP()">+10 HP<br>($150)</button>
+                <button class="btn life-btn" onclick="skipTurn()">SKIP<br>($50)</button>
+                <button class="btn life-btn gamble-btn" id="gamble-btn" onclick="toggleGamble()">GAMBLE<br>(2x)</button>
+                <button class="btn life-btn revive-btn" id="revive-btn" onclick="buyRevive()" style="display:none;">REVIVE FALLEN TEAMMATE ($1000)</button>
+            </div>
+
+            <div class="boss-row">
+                <img id="boss-img" src="" style="height: 90px; width:90px; object-fit:cover; border: 4px solid #e53e3e; border-radius:10px;">
+                <div class="boss-info">
+                    <h3 id="boss-name" style="margin:0; color:#e53e3e; font-size:28px; text-align: left;">BOSS NAME</h3>
+                    <div class="hp-container" style="height:25px;"><div id="boss-hp-bar" class="boss-hp-fill"></div></div>
+                </div>
+            </div>
+            <div id="log" style="font-size:20px; color:#f6e05e; margin-top:5px; font-weight:bold; min-height: 24px;">Prepare for battle...</div>
+        </div>
+
+        <div class="box">
+            <h2 id="turn-label" style="color:#63b3ed; margin:0; font-size: 26px; text-align: left;">TEAM 1 TURN</h2>
+            <p id="q-text" style="font-size:22px; font-weight:bold; min-height:50px; padding:10px 0; line-height: 1.3; text-align: left;"></p>
+            <div id="opt-area"></div>
+        </div>
+    </div>
+
+<script>
+    // --- 1. FULL QUESTION BANK (ALL 10 CATEGORIES INCLUDED) ---
+    var IGCSE_BANK = {
+        "1. Basic Economic Problem": {
+            boss: { name: "THE SCARCITY SWINE", hp: 400, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/3o7TKMGpxxcaOshmPC/giphy.gif" },
+            questions: [
+                {q: "What is the fundamental economic problem?", a: ["Unlimited resources", "Unlimited wants and finite resources", "Government intervention", "Falling prices"], c: 1},
+                {q: "The reward for Labor is...", a: ["Profit", "Interest", "Rent", "Wages"], c: 3},
+                {q: "Opportunity cost is defined as...", a: ["Financial cost", "Next best alternative foregone", "Time spent working", "Production cost"], c: 1},
+                {q: "A point inside the PPC indicates...", a: ["Full employment", "Inefficiency", "Economic growth", "Impossible target"], c: 1},
+                {q: "Which is a factor of production?", a: ["Money", "Enterprise", "Interest", "Stock"], c: 1},
+                {q: "The reward for Land is...", a: ["Profit", "Rent", "Wages", "Interest"], c: 1},
+                {q: "Which is a 'Capital' good?", a: ["Pizza", "Delivery Truck", "Sneakers", "Smartphone"], c: 1},
+                {q: "Movement along a PPC shows...", a: ["Growth", "Opportunity Cost", "Efficiency loss", "Inflation"], c: 1},
+                {q: "An outward shift of the PPC means...", a: ["Recession", "Economic Growth", "Market Failure", "Falling Demand"], c: 1},
+                {q: "Scarcity exists because...", a: ["Taxes are high", "Resources are finite", "Wants are limited", "Prices fall"], c: 1},
+                {q: "What is a 'need'?", a: ["A luxury car", "Water", "A smartphone", "Designer clothes"], c: 1},
+                {q: "What is a 'want'?", a: ["Shelter", "Food", "Video Games", "Medicine"], c: 2},
+                {q: "The reward for Enterprise is...", a: ["Wages", "Rent", "Profit", "Interest"], c: 2},
+                {q: "The reward for Capital is...", a: ["Wages", "Rent", "Profit", "Interest"], c: 3},
+                {q: "Which FOP includes natural resources?", a: ["Land", "Labor", "Capital", "Enterprise"], c: 0},
+                {q: "Which FOP is the human effort?", a: ["Land", "Labor", "Capital", "Enterprise"], c: 1},
+                {q: "Which FOP is man-made aids to production?", a: ["Land", "Labor", "Capital", "Enterprise"], c: 2},
+                {q: "Which FOP takes the risk?", a: ["Land", "Labor", "Capital", "Enterprise"], c: 3},
+                {q: "A free good has...", a: ["Opportunity cost", "Zero opportunity cost", "A price", "High demand"], c: 1},
+                {q: "An economic good has...", a: ["No price", "Opportunity cost", "Unlimited supply", "No demand"], c: 1},
+                {q: "PPC stands for...", a: ["Price Production Cost", "Production Possibility Curve", "Private Public Corp", "Potential Price Curve"], c: 1},
+                {q: "PPC shows the maximum combination of...", a: ["Prices", "Two goods", "Three goods", "Profits"], c: 1},
+                {q: "A point ON the PPC means...", a: ["Inefficient", "Efficient", "Impossible", "Unemployment"], c: 1},
+                {q: "A point OUTSIDE the PPC is...", a: ["Efficient", "Inefficient", "Currently unattainable", "Low demand"], c: 2},
+                {q: "Economic growth is shown by...", a: ["Movement along PPC", "Shift of PPC inwards", "Shift of PPC outwards", "Point inside PPC"], c: 2},
+                {q: "Better technology causes PPC to...", a: ["Shift right/out", "Shift left/in", "Stay same", "Become straight"], c: 0},
+                {q: "Disasters cause PPC to...", a: ["Shift right", "Shift left/in", "Stay same", "Curve"], c: 1},
+                {q: "Constant opportunity cost makes the PPC...", a: ["Curved", "Straight line", "Circle", "Zigzag"], c: 1},
+                {q: "Increasing opportunity cost makes the PPC...", a: ["Curved (bowed out)", "Straight line", "Vertical", "Horizontal"], c: 0},
+                {q: "Consumers aim to maximize...", a: ["Profit", "Utility/Satisfaction", "Tax", "Costs"], c: 1},
+                {q: "Producers aim to maximize...", a: ["Utility", "Profit", "Wages", "Imports"], c: 1},
+                {q: "Workers aim to maximize...", a: ["Profit", "Wages/Benefits", "Taxes", "Output"], c: 1},
+                {q: "Government aims to maximize...", a: ["Profit", "Social Welfare", "Prices", "Debt"], c: 1},
+                {q: "Resource allocation answers: What, How, and...", a: ["When", "Why", "For Whom", "Where"], c: 2},
+                {q: "Market economy is controlled by...", a: ["Government", "Price mechanism", "Tradition", "Army"], c: 1},
+                {q: "Planned economy is controlled by...", a: ["Government", "Price mechanism", "Firms", "Consumers"], c: 0},
+                {q: "Mixed economy has...", a: ["Only Gov", "Only Private", "Public and Private sectors", "No money"], c: 2},
+                {q: "Transition economy is moving from...", a: ["Market to Planned", "Planned to Market", "Rich to Poor", "Big to Small"], c: 1},
+                {q: "A disadvantage of market economy is...", a: ["Inequality/Market failure", "No choice", "Inefficiency", "No profit"], c: 0},
+                {q: "An advantage of market economy is...", a: ["Efficiency/Choice", "Equality", "Public goods", "Stability"], c: 0},
+                {q: "Ceteris Paribus means...", a: ["All other things equal", "Prices rise", "Free trade", "Seize the day"], c: 0},
+                {q: "Microeconomics studies...", a: ["Whole economy", "Individual units (firms/households)", "Global trade", "Inflation"], c: 1},
+                {q: "Macroeconomics studies...", a: ["Individual firms", "Whole economy aggregates", "One price", "One consumer"], c: 1},
+                {q: "Sustainable development means...", a: ["Using all resources now", "Meeting needs without compromising future", "No production", "Only farming"], c: 1},
+                {q: "Specialization leads to...", a: ["Higher output", "Lower output", "Slower work", "Confusion"], c: 0},
+                {q: "Division of labor is...", a: ["Breaking production into tasks", "Working alone", "Farming", "Trading"], c: 0},
+                {q: "Capital consumption is...", a: ["Buying machines", "Depreciation/Wear and tear", "Eating food", "Saving"], c: 1},
+                {q: "Net investment is...", a: ["Gross Investment - Depreciation", "Total Investment", "Savings", "Tax"], c: 0},
+                {q: "The basic economic problem affects...", a: ["Only poor", "Only rich", "Everyone", "No one"], c: 2},
+                {q: "Which is a renewable resource?", a: ["Oil", "Coal", "Solar energy", "Gas"], c: 2}
+            ]
+        },
+        "2. Allocation of Resources": {
+            boss: { name: "EQUILIBRIUM BEAST", hp: 500, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/l41lS23unpYpVvB6M/giphy.gif" },
+            questions: [
+                {q: "Equilibrium is where...", a: ["Supply > Demand", "Demand > Supply", "Demand = Supply", "Price is zero"], c: 2},
+                {q: "If price rises, quantity demanded...", a: ["Rises", "Falls", "Stays same", "Doubles"], c: 1},
+                {q: "PED > 1 means demand is...", a: ["Inelastic", "Elastic", "Unitary", "Fixed"], c: 1},
+                {q: "Which would shift demand right?", a: ["Lower income", "Higher income", "Higher costs", "Lower population"], c: 1},
+                {q: "A subsidy to producers shifts...", a: ["Demand right", "Supply right", "Supply left", "Demand left"], c: 1},
+                {q: "A maximum price below equilibrium creates...", a: ["Surplus", "Shortage", "Stability", "Efficiency"], c: 1},
+                {q: "Which good has inelastic demand?", a: ["Luxury car", "Insulin", "Brand of soda", "Candy"], c: 1},
+                {q: "Price mechanism signals...", a: ["What to produce", "How to tax", "Who to fire", "When to close"], c: 0},
+                {q: "If coffee price rises, tea demand...", a: ["Falls", "Rises", "Stays same", "Stops"], c: 1},
+                {q: "PES measures responsiveness of...", a: ["Demand to price", "Supply to price", "Income to tax", "Profit to cost"], c: 1},
+                {q: "Law of Demand: Price up...", a: ["QD up", "QD down", "Supply up", "Supply down"], c: 1},
+                {q: "Law of Supply: Price up...", a: ["QS up", "QS down", "Demand up", "Demand down"], c: 0},
+                {q: "A shift in demand is caused by...", a: ["Price change", "Income change", "Technology", "Weather"], c: 1},
+                {q: "A movement along supply curve is caused by...", a: ["Price change", "Cost change", "Tax", "Subsidy"], c: 0},
+                {q: "Complementary goods: Price A up...", a: ["Demand B up", "Demand B down", "Supply B up", "Supply B down"], c: 1},
+                {q: "Substitute goods: Price A up...", a: ["Demand B up", "Demand B down", "Supply B down", "No change"], c: 0},
+                {q: "Normal goods: Income up...", a: ["Demand up", "Demand down", "Supply up", "No change"], c: 0},
+                {q: "Inferior goods: Income up...", a: ["Demand up", "Demand down", "Supply down", "No change"], c: 1},
+                {q: "PED = 0 is...", a: ["Perfectly Elastic", "Perfectly Inelastic", "Unitary", "Elastic"], c: 1},
+                {q: "PED = Infinity is...", a: ["Perfectly Elastic", "Perfectly Inelastic", "Unitary", "Inelastic"], c: 0},
+                {q: "Revenue = ...", a: ["Price x Quantity", "Cost x Quantity", "Profit - Cost", "Tax"], c: 0},
+                {q: "If Demand is inelastic, raising price...", a: ["Increases Revenue", "Decreases Revenue", "No change", "Kills firm"], c: 0},
+                {q: "If Demand is elastic, raising price...", a: ["Increases Revenue", "Decreases Revenue", "No change", "Doubles sales"], c: 1},
+                {q: "PES depends on...", a: ["Time/Stock/Capacity", "Income", "Tastes", "Advertising"], c: 0},
+                {q: "YED measures responsiveness to...", a: ["Price", "Income", "Supply", "Cross price"], c: 1},
+                {q: "XED measures...", a: ["Income elasticity", "Cross Elasticity", "Supply", "Tax"], c: 1},
+                {q: "Positive XED means goods are...", a: ["Substitutes", "Complements", "Unrelated", "Inferior"], c: 0},
+                {q: "Negative XED means goods are...", a: ["Substitutes", "Complements", "Unrelated", "Inferior"], c: 1},
+                {q: "Supply shift left is...", a: ["Increase", "Decrease", "Extension", "Contraction"], c: 1},
+                {q: "New technology shifts supply...", a: ["Left", "Right", "Up", "Down"], c: 1},
+                {q: "Higher tax shifts supply...", a: ["Left", "Right", "Down", "No change"], c: 0},
+                {q: "Market clearing price is...", a: ["Equilibrium", "Minimum price", "Maximum price", "Tax"], c: 0},
+                {q: "Excess demand causes price to...", a: ["Fall", "Rise", "Stay same", "Crash"], c: 1},
+                {q: "Excess supply causes price to...", a: ["Fall", "Rise", "Stay same", "Boom"], c: 0},
+                {q: "Joint supply refers to...", a: ["Beef and Leather", "Cars and Petrol", "Tea and Coffee", "Guns and Butter"], c: 0},
+                {q: "Composite demand is...", a: ["Demand for one use", "Demand for multiple uses (e.g. Wheat)", "No demand", "Supply"], c: 1},
+                {q: "Derived demand is...", a: ["Demand for final good", "Demand for FOP based on product demand", "Supply", "Cost"], c: 1},
+                {q: "Unitary elasticity means value is...", a: ["0", "1", "Infinity", "-1"], c: 1},
+                {q: "Inelastic supply curve is...", a: ["Steep", "Flat", "Horizontal", "Vertical"], c: 0},
+                {q: "Elastic supply curve is...", a: ["Steep", "Flat/Shallow", "Vertical", "Circular"], c: 1},
+                {q: "Short run supply is usually...", a: ["Elastic", "Inelastic", "Perfect", "Infinite"], c: 1},
+                {q: "Long run supply is usually...", a: ["Elastic", "Inelastic", "Zero", "Fixed"], c: 0},
+                {q: "Allocation of resources determines...", a: ["Who gets what", "Inflation", "Exchange rates", "GDP"], c: 0},
+                {q: "Signaling function...", a: ["Prices signal shortages/surpluses", "Signals traffic", "Signals tax", "Signals jobs"], c: 0},
+                {q: "Incentive function...", a: ["High prices encourage supply", "Low prices encourage supply", "Tax encourages work", "None"], c: 0},
+                {q: "Rationing function...", a: ["Price restricts demand to supply", "Govt gives food", "Coupons", "Free goods"], c: 0},
+                {q: "Consumer surplus is...", a: ["Difference between willing price and actual price", "Profit", "Extra goods", "Waste"], c: 0},
+                {q: "Producer surplus is...", a: ["Difference between market price and min supply price", "Extra stock", "Profit", "Loss"], c: 0},
+                {q: "Indirect taxes are...", a: ["Specific and Ad Valorem", "Income tax", "Corporate tax", "Poll tax"], c: 0},
+                {q: "Ad Valorem tax is...", a: ["Fixed amount", "Percentage of price", "Income tax", "Subsidy"], c: 1}
+            ]
+        },
+        "3. Micro Decision Makers": {
+            boss: { name: "BANKER BAAL", hp: 600, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/M9ZpP0qB1W296/giphy.gif" },
+            questions: [
+                {q: "A firm maximizes profit where...", a: ["MR = MC", "AC = MC", "TR = TC", "P = AC"], c: 0},
+                {q: "Commercial banks provide which service?", a: ["Printing money", "Managing national budget", "Accepting deposits", "Setting interest rates"], c: 2},
+                {q: "A function of money is...", a: ["Medium of exchange", "Unlimited supply", "High taxes", "Government control"], c: 0},
+                {q: "A trade union aims to...", a: ["Increase profit", "Reduce worker safety", "Negotiate better wages", "Fire workers"], c: 2},
+                {q: "Which is a feature of a monopoly?", a: ["Many sellers", "No barriers to entry", "A single seller", "Homogeneous products"], c: 2},
+                {q: "Economies of scale lead to...", a: ["Rising average costs", "Falling average costs", "Higher taxes", "Lower production"], c: 1},
+                {q: "In perfect competition, firms are...", a: ["Price makers", "Price takers", "Monopolies", "Regulated by law"], c: 1},
+                {q: "Normal profit occurs when...", a: ["TR > TC", "TR = TC", "TR < TC", "Costs are zero"], c: 1},
+                {q: "Which is a fixed cost?", a: ["Raw materials", "Rent", "Wages per hour", "Electricity for machines"], c: 1},
+                {q: "Diminishing marginal returns occur in the...", a: ["Long run", "Short run", "International market", "Public sector"], c: 1},
+                {q: "The central bank is responsible for...", a: ["Loans to families", "Stock market", "Monetary policy", "Selling groceries"], c: 2},
+                {q: "If a worker's wage increases, labor supply...", a: ["Falls", "Stays same", "Increases", "Becomes zero"], c: 2},
+                {q: "Which factor affects job choice?", a: ["Wage rates", "Non-wage benefits", "Job security", "All of the above"], c: 3},
+                {q: "A sole trader has...", a: ["Limited liability", "Unlimited liability", "Multiple owners", "Government funding"], c: 1},
+                {q: "Conglomerate merger involves firms in...", a: ["Same industry", "Same stage", "Unrelated industries", "Supply chain"], c: 2},
+                {q: "Labor productivity is...", a: ["Total cost/labor", "Output per worker", "Profit per worker", "Hours worked"], c: 1},
+                {q: "Who saves the highest % of income?", a: ["Low income", "High income", "Children", "Unemployed"], c: 1},
+                {q: "PLCs can sell shares to...", a: ["Only family", "The general public", "Government only", "Other banks"], c: 1},
+                {q: "Barter requires...", a: ["Money", "Double coincidence of wants", "Central bank", "High taxes"], c: 1},
+                {q: "Which is a variable cost?", a: ["Insurance", "Business Rates", "Packaging materials", "Manager salaries"], c: 2},
+                {q: "Disposable income is...", a: ["Income + Tax", "Income - Tax", "Gross Income", "Savings"], c: 1},
+                {q: "A horizontal merger is between firms in...", a: ["Different industries", "Same industry, same stage", "Different stages", "Foreign countries"], c: 1},
+                {q: "Vertical integration (backward) is taking over a...", a: ["Competitor", "Supplier", "Customer", "Bank"], c: 1},
+                {q: "Which is a non-wage factor?", a: ["Salary", "Commission", "Holiday entitlement", "Bonus"], c: 2},
+                {q: "The stock exchange helps to...", a: ["Print money", "Raise capital for PLCs", "Control taxes", "Reduce inflation"], c: 1},
+                {q: "Limited liability means shareholders lose...", a: ["Everything", "Only their investment", "Nothing", "Their house"], c: 1},
+                {q: "What causes a backward bending labor supply curve?", a: ["Low wages", "Income effect outweighing substitution effect", "High taxes", "Immigration"], c: 1},
+                {q: "Money must be...", a: ["Heavy", "Perishable", "Divisible", "Colorful"], c: 2},
+                {q: "Intrinsic value of money means...", a: ["Value of metal/paper", "Face value", "Exchange rate", "Inflation rate"], c: 0},
+                {q: "What is 'bad money drives out good'?", a: ["Gresham's Law", "Murphy's Law", "Supply Law", "Demand Law"], c: 0},
+                {q: "Internal economies of scale include...", a: ["Better transport network", "Purchasing economies", "Lower tax rates", "Skilled workforce in area"], c: 1},
+                {q: "External economies of scale include...", a: ["Managerial economies", "Financial economies", "Skilled labor pool in the region", "Marketing economies"], c: 2},
+                {q: "Diseconomies of scale are caused by...", a: ["Communication problems", "Bulk buying", "Specialization", "Technology"], c: 0},
+                {q: "The primary goal of a firm is usually...", a: ["Sales max", "Profit max", "Growth", "Survival"], c: 1},
+                {q: "Pricing below cost to drive out rivals is...", a: ["Cost-plus pricing", "Predatory pricing", "Skimming", "Penetration"], c: 1},
+                {q: "Which bank issues notes and coins?", a: ["Commercial Bank", "Central Bank", "Investment Bank", "World Bank"], c: 1},
+                {q: "A Partnership has how many owners?", a: ["1", "2-20", "Unlimited", "Zero"], c: 1},
+                {q: "Collusion is common in...", a: ["Perfect Competition", "Monopoly", "Oligopoly", "Monopolistic Competition"], c: 2},
+                {q: "Interdependence is a key feature of...", a: ["Perfect Competition", "Oligopoly", "Monopoly", "Sole Trader"], c: 1},
+                {q: "Product differentiation occurs in...", a: ["Perfect Competition", "Monopolistic Competition", "Monopoly", "Oligopoly"], c: 1},
+                {q: "Barriers to entry are highest in...", a: ["Perfect Competition", "Monopolistic Competition", "Monopoly", "Oligopoly"], c: 2},
+                {q: "Legal tender means...", a: ["Money must be accepted by law", "Foreign currency", "Checks", "Credit cards"], c: 0},
+                {q: "Which is a function of a commercial bank?", a: ["Control money supply", "Lend to public", "Issue currency", "Manage national debt"], c: 1},
+                {q: "Saving is...", a: ["Income - Consumption", "Income + Consumption", "Borrowing", "Investment"], c: 0},
+                {q: "Borrowing allows consumers to...", a: ["Save more", "Delay consumption", "Consume now, pay later", "Reduce debt"], c: 2},
+                {q: "High interest rates encourage...", a: ["Borrowing", "Spending", "Saving", "Investment"], c: 2},
+                {q: "A strike is an action by...", a: ["Government", "Firms", "Trade Unions", "Consumers"], c: 2},
+                {q: "Collective bargaining is between...", a: ["Firms and Banks", "Unions and Employers", "Government and UN", "Buyers and Sellers"], c: 1},
+                {q: "Piece rates pay workers based on...", a: ["Time", "Output", "Profit", "Sales"], c: 1},
+                {q: "Salary is paid...", a: ["Hourly", "Weekly", "Monthly/Yearly", "Per unit"], c: 2}
+            ]
+        },
+        "4. Government & Macro": {
+            boss: { name: "INFLATION SPECTRE", hp: 700, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/3o7TKSj057mS50mNnG/giphy.gif" },
+            questions: [
+                {q: "GDP measures...", a: ["Total population", "Total value of goods/services", "Total taxes", "Total exports only"], c: 1},
+                {q: "Fiscal policy involves...", a: ["Interest rates", "Taxation and spending", "Money supply", "Exchange rates"], c: 1},
+                {q: "Demand-pull inflation is caused by...", a: ["Rising oil prices", "Excessive total demand", "Higher taxes", "Low confidence"], c: 1},
+                {q: "A Budget Deficit means...", a: ["Tax > Spending", "Spending > Tax", "Tax = Spending", "Exports > Imports"], c: 1},
+                {q: "Monetary policy is controlled by...", a: ["Prime Minister", "Central Bank", "Commercial Banks", "UN"], c: 1},
+                {q: "Supply-side policies aim to...", a: ["Increase demand", "Increase productive capacity", "Lower exchange rate", "Increase import taxes"], c: 1},
+                {q: "CPI stands for...", a: ["Consumer Price Index", "Capital Profit Index", "Central Price Item", "Company Profit Income"], c: 0},
+                {q: "Structural unemployment is caused by...", a: ["Recession", "Seasonal changes", "Mismatch of skills", "Searching for job"], c: 2},
+                {q: "A regressive tax takes...", a: ["Higher % from rich", "Same % from all", "Higher % from poor", "No money"], c: 2},
+                {q: "The aim of a progressive tax is...", a: ["Increase pollution", "Redistribute income", "Discourage exports", "Lower prices"], c: 1},
+                {q: "Higher interest rates lead to...", a: ["More borrowing", "Less saving", "Less spending", "More inflation"], c: 2},
+                {q: "Frictional unemployment is...", a: ["Between jobs", "Replaced by robots", "Declining industries", "Winter season"], c: 0},
+                {q: "Real GDP is adjusted for...", a: ["Population", "Taxes", "Inflation", "Imports"], c: 2},
+                {q: "Cost-push inflation is caused by...", a: ["Rising production costs", "Too much demand", "Printing money", "Lower rates"], c: 0},
+                {q: "A recession is 2 quarters of...", a: ["Rising prices", "Falling GDP", "Rising exports", "Zero interest"], c: 1},
+                {q: "Cyclical unemployment is linked to...", a: ["The seasons", "The business cycle/Recession", "Skills gap", "Voluntary choice"], c: 1},
+                {q: "Direct taxes are on...", a: ["Goods", "Services", "Income and Wealth", "Imports"], c: 2},
+                {q: "Indirect taxes are on...", a: ["Income", "Expenditure", "Savings", "Profits"], c: 1},
+                {q: "Which is a supply-side policy?", a: ["Cutting income tax", "Education and Training", "Lowering interest rates", "Devaluation"], c: 1},
+                {q: "Economic Growth is defined as...", a: ["Increase in prices", "Increase in Real GDP", "Increase in Population", "Increase in Imports"], c: 1},
+                {q: "Hyperinflation is...", a: ["Low inflation", "Deflation", "Extremely rapid inflation", "Stable prices"], c: 2},
+                {q: "Deflation is...", a: ["Falling prices", "Rising prices", "Falling output", "Rising output"], c: 0},
+                {q: "The Balance of Payments records...", a: ["Govt spending", "Transactions with rest of world", "Bank profits", "Stock market"], c: 1},
+                {q: "A Current Account deficit means...", a: ["Value of Imports > Exports", "Exports > Imports", "Tax > Spend", "High Debt"], c: 0},
+                {q: "Expansionary fiscal policy involves...", a: ["Higher Tax", "Lower Spend", "Lower Tax / Higher Spend", "Higher Rates"], c: 2},
+                {q: "Contractionary monetary policy involves...", a: ["Lower Rates", "Higher Interest Rates", "Printing Money", "Lower Tax"], c: 1},
+                {q: "A trade surplus is...", a: ["Imports > Exports", "Exports > Imports", "Tax > Spend", "Spend > Tax"], c: 1},
+                {q: "Full employment means...", a: ["0% unemployed", "Everyone works", "Low unemployment (3-4%)", "No benefits"], c: 2},
+                {q: "The claimant count measures...", a: ["Total population", "Those claiming unemployment benefits", "Total workforce", "Retired people"], c: 1},
+                {q: "Standard of living is often measured by...", a: ["Total GDP", "Real GDP per capita", "Inflation rate", "Interest rate"], c: 1},
+                {q: "VAT is an example of...", a: ["Direct Tax", "Indirect Tax", "Progressive Tax", "Corporate Tax"], c: 1},
+                {q: "Income tax is an example of...", a: ["Direct Tax", "Indirect Tax", "Regressive Tax", "Tariff"], c: 0},
+                {q: "Which reduces inflation?", a: ["Lowering rates", "Printing money", "Raising interest rates", "Cutting taxes"], c: 2},
+                {q: "Privatization is...", a: ["Govt buying firms", "Govt selling firms to private sector", "Raising taxes", "Closing firms"], c: 1},
+                {q: "Nationalization is...", a: ["Govt selling firms", "Govt taking ownership of firms", "Lowering taxes", "Free trade"], c: 1},
+                {q: "A quota is...", a: ["A tax on imports", "A limit on quantity of imports", "A subsidy", "A ban"], c: 1},
+                {q: "A tariff is...", a: ["A tax on imports", "A limit on quantity", "A quality check", "A ban"], c: 0},
+                {q: "Protectionism aims to...", a: ["Increase imports", "Protect domestic industries", "Lower prices", "Increase deficits"], c: 1},
+                {q: "An exchange rate is...", a: ["Price of money", "Price of one currency in another", "Interest rate", "Inflation rate"], c: 1},
+                {q: "Depreciation of currency makes exports...", a: ["Cheaper", "More expensive", "Same price", "Zero"], c: 0},
+                {q: "Appreciation of currency makes imports...", a: ["Cheaper", "More expensive", "Same price", "Zero"], c: 0},
+                {q: "Which is a macro objective?", a: ["High inflation", "High unemployment", "Price stability", "Balance of payments deficit"], c: 2},
+                {q: "Deregulation is...", a: ["Adding rules", "Removing rules/barriers", "Increasing tax", "Nationalizing"], c: 1},
+                {q: "Subsidies are...", a: ["Taxes", "Grants to producers", "Fines", "Loans"], c: 1},
+                {q: "Progressive tax helps reduce...", a: ["Inflation", "Inequality", "Growth", "Exports"], c: 1},
+                {q: "Imported inflation is caused by...", a: ["Low oil prices", "Weak currency raising import prices", "Strong currency", "Low wages"], c: 1},
+                {q: "The labor force includes...", a: ["Employed + Unemployed", "Employed only", "Everyone", "Retired"], c: 0},
+                {q: "Seasonal unemployment affects...", a: ["Tourism/Agriculture", "Bankers", "Teachers", "Factory workers"], c: 0},
+                {q: "Menu costs of inflation are...", a: ["Cost of printing money", "Cost of changing price lists", "Cost of food", "Cost of shoes"], c: 1},
+                {q: "Shoe leather costs refer to...", a: ["Walking to work", "Time spent managing money/shopping around", "Buying shoes", "Tax on shoes"], c: 1}
+            ]
+        },
+        "5. Economic Development": {
+            boss: { name: "THE POVERTY VULTURE", hp: 800, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/M9ZpP0qB1W296/giphy.gif" },
+            questions: [
+                {q: "HDI stands for...", a: ["High Development Index", "Human Development Index", "Health Data Index", "Human Debt Index"], c: 1},
+                {q: "HDI measures...", a: ["GDP, Life Expectancy, Education", "Taxes, Population, Debt", "Exports, Imports, Gold", "Cars, Phones, Internet"], c: 0},
+                {q: "Developed countries usually have...", a: ["Primary focus", "Tertiary sector focus", "High birth rates", "Low literacy"], c: 1},
+                {q: "Developing countries often have...", a: ["High agricultural dependence", "High tech industry", "Low birth rates", "High GDP per capita"], c: 0},
+                {q: "Absolute poverty is...", a: ["Earning less than neighbors", "Lacking basic needs (food/shelter)", "Having no car", "Paying taxes"], c: 1},
+                {q: "Relative poverty is...", a: ["Lacking basic needs", "Earning significantly less than average in society", "Being homeless", "Starvation"], c: 1},
+                {q: "Microfinance helps...", a: ["Big corporations", "Small entrepreneurs/poor", "Governments", "Central banks"], c: 1},
+                {q: "Rapid population growth can...", a: ["Reduce scarcity", "Strain resources/infrastructure", "Lower inflation", "Boost HDI"], c: 1},
+                {q: "Overpopulation occurs when...", a: ["Too many people for resources", "Population is large", "Density is high", "GDP is high"], c: 0},
+                {q: "An aging population leads to...", a: ["Lower pension costs", "Higher healthcare/pension costs", "More workers", "Higher birth rates"], c: 1},
+                {q: "Birth rate is...", a: ["Births per 100 people", "Births per 1000 people per year", "Total births", "Babies per mom"], c: 1},
+                {q: "Death rate is...", a: ["Deaths per 100", "Deaths per 1000 per year", "Total deaths", "Mortality"], c: 1},
+                {q: "Infant mortality is...", a: ["Deaths of children under 1", "Deaths under 5", "Deaths under 10", "Sick babies"], c: 0},
+                {q: "Life expectancy is...", a: ["Max age possible", "Average age expected to live", "Retirement age", "Working life"], c: 1},
+                {q: "Dependency ratio measures...", a: ["Dependents vs Workers", "Rich vs Poor", "Men vs Women", "Imports vs Exports"], c: 0},
+                {q: "Which sector extracts raw materials?", a: ["Primary", "Secondary", "Tertiary", "Quaternary"], c: 0},
+                {q: "Which sector manufactures goods?", a: ["Primary", "Secondary", "Tertiary", "Quaternary"], c: 1},
+                {q: "Which sector provides services?", a: ["Primary", "Secondary", "Tertiary", "Quaternary"], c: 2},
+                {q: "Industrialization is the move from...", a: ["Secondary to Tertiary", "Primary to Secondary", "Tertiary to Primary", "Rural to Urban"], c: 1},
+                {q: "De-industrialization is the decline of...", a: ["Farming", "Manufacturing", "Services", "Banking"], c: 1},
+                {q: "MNC stands for...", a: ["Money National Corp", "Multi-National Corporation", "Many Nations Club", "Major National Co"], c: 1},
+                {q: "A benefit of MNCs to host countries is...", a: ["Profit repatriation", "Job creation/Technology transfer", "Loss of culture", "Tax avoidance"], c: 1},
+                {q: "A drawback of MNCs is...", a: ["High wages", "Exploitation of workers/resources", "Too much tax", "Infrastructure"], c: 1},
+                {q: "Foreign Aid can be...", a: ["Taxes", "Grants, Loans, Technical help", "Exports", "Imports"], c: 1},
+                {q: "Emergency aid is for...", a: ["Building dams", "Disasters/War", "Paying debt", "Education"], c: 1},
+                {q: "Development aid is for...", a: ["Long term growth", "Immediate food", "Weapons", "Short term"], c: 0},
+                {q: "Sustainable development meets needs without...", a: ["Spending money", "Compromising future generations", "Using resources", "Technology"], c: 1},
+                {q: "Literacy rate measures...", a: ["People who can read/write", "People who have books", "People in school", "College grads"], c: 0},
+                {q: "GDP per capita is...", a: ["Total GDP", "GDP divided by population", "GDP minus tax", "Personal income"], c: 1},
+                {q: "Why might GDP not measure welfare well?", a: ["It counts money", "Ignores leisure, pollution, inequality", "It's too accurate", "It's global"], c: 1},
+                {q: "The vicious circle of poverty involves...", a: ["Low income -> Low saving -> Low investment", "High income -> High tax", "Low tax -> High spend", "More exports"], c: 0},
+                {q: "Brain drain is...", a: ["Headaches", "Skilled workers leaving the country", "Low education", "Robots taking over"], c: 1},
+                {q: "Protectionism in developed nations can...", a: ["Help developing nations", "Hurt developing nations' exports", "Increase aid", "Stop war"], c: 1},
+                {q: "Fair trade aims to...", a: ["Lower prices", "Pay producers a fair price", "Increase tariffs", "Stop trade"], c: 1},
+                {q: "Globalization results in...", a: ["Less trade", "Increased integration of economies", "Closed borders", "Higher tariffs"], c: 1},
+                {q: "Which is a characteristic of a developing population pyramid?", a: ["Narrow base", "Wide base (High birth rate)", "Rectangular", "Inverted"], c: 1},
+                {q: "Which is a characteristic of a developed population pyramid?", a: ["Wide base", "Narrow base (Low birth rate)", "Triangle", "Spike"], c: 1},
+                {q: "Urbanization is the movement...", a: ["City to Country", "Rural to Urban", "North to South", "Country to City"], c: 1},
+                {q: "Push factors for migration include...", a: ["Jobs", "Safety", "War/Famine", "Better schools"], c: 2},
+                {q: "Pull factors for migration include...", a: ["Poverty", "War", "Better wages/Living standards", "Drought"], c: 2},
+                {q: "Remittances are...", a: ["Taxes", "Money sent home by migrants", "Govt aid", "Bank loans"], c: 1},
+                {q: "Living standards generally depend on...", a: ["Nominal GDP", "Real GDP per capita", "Total population", "Land size"], c: 1},
+                {q: "The World Bank mainly provides...", a: ["Short term loans", "Loans for development projects", "Currency exchange", "Gold"], c: 1},
+                {q: "The IMF mainly ensures...", a: ["Development", "Global financial stability", "Food supply", "Peace"], c: 1},
+                {q: "Corruption can...", a: ["Boost growth", "Hinder development/Investments", "Lower taxes", "Improve efficiency"], c: 1},
+                {q: "Infrastructure includes...", a: ["Food/Water", "Roads, Power, Comms", "Clothes", "Luxury cars"], c: 1},
+                {q: "Investment in human capital means...", a: ["Buying machines", "Education and Healthcare", "Building roads", "Saving money"], c: 1},
+                {q: "Population density is...", a: ["Total people", "People per square km", "Growth rate", "Urban %"], c: 1},
+                {q: "Net migration is...", a: ["Immigrants - Emigrants", "Tourists", "Total movers", "Births - Deaths"], c: 0},
+                {q: "Optimum population is where...", a: ["Population is zero", "Output per head is maximized", "Population is max", "Resources run out"], c: 1}
+            ]
+        },
+        "6. International Trade": {
+            boss: { name: "TARIFF TITAN", hp: 900, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/26u4lOMA8JKSnL9Uk/giphy.gif" },
+            questions: [
+                {q: "Specialization leads to...", a: ["Inefficiency", "Higher output/Efficiency", "Less trade", "Isolation"], c: 1},
+                {q: "Absolute advantage is producing...", a: ["At lower opportunity cost", "More with same resources", "Less goods", "Slower"], c: 1},
+                {q: "Comparative advantage is producing...", a: ["More goods", "At lower opportunity cost", "Faster", "Cheaper"], c: 1},
+                {q: "Free trade allows...", a: ["Tariffs", "Quotas", "Trade without restrictions", "Bans"], c: 2},
+                {q: "A tariff is a...", a: ["Limit on quantity", "Tax on imports", "Subsidy", "Ban"], c: 1},
+                {q: "A quota is a...", a: ["Tax", "Quantity limit", "Quality check", "Price floor"], c: 1},
+                {q: "An embargo is a...", a: ["Tax", "Limit", "Total ban on trade", "Subsidy"], c: 2},
+                {q: "Protectionism protects...", a: ["Foreign firms", "Domestic industries/jobs", "Global trade", "Importers"], c: 1},
+                {q: "Dumping is selling goods...", a: ["At high prices", "Below production cost abroad", "Locally", "Legally"], c: 1},
+                {q: "Infant industries are...", a: ["Baby clothes makers", "New industries needing protection", "Old factories", "Foreign firms"], c: 1},
+                {q: "The WTO aims to...", a: ["Increase tariffs", "Promote free trade", "Start trade wars", "Print money"], c: 1},
+                {q: "An exchange rate is...", a: ["Interest rate", "Price of one currency in another", "Tax rate", "Inflation"], c: 1},
+                {q: "Currency appreciation means...", a: ["Value goes up", "Value goes down", "Stays same", "Disappears"], c: 0},
+                {q: "Currency depreciation means...", a: ["Value goes up", "Value goes down", "Stays same", "Increases"], c: 1},
+                {q: "SPICED stands for...", a: ["Strong Pound Imports Cheap...", "Strong Pound Imports Costly...", "Small Price...", "Selling Price..."], c: 0},
+                {q: "A strong currency is bad for...", a: ["Importers", "Exporters", "Tourists going abroad", "Consumers"], c: 1},
+                {q: "A weak currency is good for...", a: ["Importers", "Exporters", "Tourists going abroad", "Inflation"], c: 1},
+                {q: "A Current Account deficit is when...", a: ["Value of Exports > Imports", "Value of Imports > Exports", "Tax > Spend", "Budget surplus"], c: 1},
+                {q: "Visible trade refers to...", a: ["Services", "Goods", "Tourism", "Banking"], c: 1},
+                {q: "Invisible trade refers to...", a: ["Goods", "Services", "Cars", "Oil"], c: 1},
+                {q: "A trade war involves...", a: ["Guns", "Retaliatory tariffs", "Free trade", "Peace treaties"], c: 1},
+                {q: "Globalisation is...", a: ["Isolation", "Integration of world economies", "Stopping trade", "Localism"], c: 1},
+                {q: "MNCs look for...", a: ["High taxes", "Low costs/New markets", "Strict rules", "High wages"], c: 1},
+                {q: "A trading bloc is...", a: ["A ban", "Group of countries with free trade", "A wall", "A tariff"], c: 1},
+                {q: "The EU is an example of a...", a: ["Country", "Trading Bloc/Customs Union", "Bank", "Company"], c: 1},
+                {q: "Foreign Direct Investment (FDI) is...", a: ["Buying shares", "Building factories abroad", "Saving money", "Taxing"], c: 1},
+                {q: "Benefits of free trade include...", a: ["Less choice", "Lower prices/More choice", "Monopolies", "High tariffs"], c: 1},
+                {q: "Disadvantages of free trade include...", a: ["Job losses in uncompetitive industries", "Lower prices", "Efficiency", "Growth"], c: 0},
+                {q: "A fixed exchange rate is set by...", a: ["Market forces", "The Government/Central Bank", "Demand", "Supply"], c: 1},
+                {q: "A floating exchange rate is set by...", a: ["Government", "Supply and Demand", "UN", "Gold"], c: 1},
+                {q: "To fix a deficit, a govt might...", a: ["Revalue currency", "Devalue currency", "Remove tariffs", "Increase imports"], c: 1},
+                {q: "Expenditure-switching policies...", a: ["Cut spending", "Switch spending to domestic goods", "Switch to imports", "Increase tax"], c: 1},
+                {q: "Expenditure-dampening policies...", a: ["Reduce total demand/spending", "Switch spending", "Lower tax", "Print money"], c: 0},
+                {q: "Import tariffs cause price to...", a: ["Fall", "Rise", "Stay same", "Zero"], c: 1},
+                {q: "Import tariffs cause demand for imports to...", a: ["Rise", "Fall", "Stay same", "Double"], c: 1},
+                {q: "Which account records trade in goods?", a: ["Current Account", "Capital Account", "Financial Account", "Savings Account"], c: 0},
+                {q: "Net primary income includes...", a: ["Trade", "Profits/Interest/Dividends", "Transfers", "Aid"], c: 1},
+                {q: "Secondary income includes...", a: ["Trade", "Transfers/Aid/Remittances", "Profits", "Investments"], c: 1},
+                {q: "High inflation usually causes currency to...", a: ["Appreciate", "Depreciate", "Stay fixed", "Grow"], c: 1},
+                {q: "High interest rates usually cause currency to...", a: ["Appreciate (Hot Money)", "Depreciate", "Crash", "Fall"], c: 0},
+                {q: "Speculation can cause exchange rates to...", a: ["Fluctuate", "Stay fixed", "Disappear", "Be stable"], c: 0},
+                {q: "A disadvantage of a floating rate is...", a: ["Certainty", "Uncertainty/Volatility", "Automatic adjustment", "Govt control"], c: 1},
+                {q: "A disadvantage of a fixed rate is...", a: ["Certainty", "Loss of monetary policy autonomy", "Stability", "Low inflation"], c: 1},
+                {q: "Devaluation is...", a: ["Market fall", "Govt lowering fixed rate", "Appreciation", "Inflation"], c: 1},
+                {q: "Revaluation is...", a: ["Market rise", "Govt raising fixed rate", "Depreciation", "Deflation"], c: 1},
+                {q: "The balance of payments must always...", a: ["Be positive", "Be negative", "Balance (Sum to zero)", "Be surplus"], c: 2},
+                {q: "Protectionism can lead to...", a: ["Efficiency", "Retaliation/Higher prices", "More trade", "Innovation"], c: 1},
+                {q: "Administrative barriers are...", a: ["Tariffs", "Red tape/Bureaucracy", "Quotas", "Subsidies"], c: 1},
+                {q: "Voluntary export restraints are...", a: ["Bans", "Agreed limits on exports", "Taxes", "Free trade"], c: 1},
+                {q: "Which is a benefit of a current account surplus?", a: ["High debt", "Accumulating foreign currency reserves", "Low growth", "Unemployment"], c: 1}
+            ]
+        },
+        "7. Market Failure": {
+            boss: { name: "POLLUTION PHANTOM", hp: 1000, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/3o6ozhO8krP8B27i1y/giphy.gif" },
+            questions: [
+                {q: "Externalities are...", a: ["Internal costs", "Third-party effects", "Direct profits", "Government taxes"], c: 1},
+                {q: "Public goods are...", a: ["Excludable", "Non-excludable", "Sold in shops", "Very expensive"], c: 1},
+                {q: "A merit good is...", a: ["Under-consumed", "Over-consumed", "Illegal", "Free for all"], c: 0},
+                {q: "Demerit goods create...", a: ["Positive externalities", "Negative externalities", "Public wealth", "Efficiency"], c: 1},
+                {q: "Market failure means...", a: ["Firms closing", "Inefficient resource allocation", "Falling prices", "High demand"], c: 1},
+                {q: "Social Cost = Private Cost + _____", a: ["External Cost", "Fixed Cost", "Variable Cost", "Social Benefit"], c: 0},
+                {q: "Social Benefit = Private Benefit + _____", a: ["External Cost", "External Benefit", "Tax", "Subsidy"], c: 1},
+                {q: "Pollution from a factory is an example of a...", a: ["Positive Externality", "Negative Production Externality", "Merit Good", "Public Good"], c: 1},
+                {q: "Passive smoking is an example of a...", a: ["Negative Consumption Externality", "Positive Consumption Externality", "Private Benefit", "Government Failure"], c: 0},
+                {q: "Which is a characteristic of a private good?", a: ["Non-excludable", "Non-rivalrous", "Excludable and Rivalrous", "Free to use"], c: 2},
+                {q: "The 'Free Rider' problem is associated with...", a: ["Merit Goods", "Demerit Goods", "Public Goods", "Luxury Goods"], c: 2},
+                {q: "Why does the market fail to provide public goods?", a: ["No profit incentive", "Too expensive", "Government laws", "High demand"], c: 0},
+                {q: "Street lighting is an example of...", a: ["Private Good", "Public Good", "Demerit Good", "Free Good"], c: 1},
+                {q: "Non-rivalry means...", a: ["You cannot stop others using it", "Consumption by one doesn't reduce availability for others", "It creates pollution", "It is expensive"], c: 1},
+                {q: "Education is a merit good because it creates...", a: ["External Costs", "External Benefits", "Monopolies", "Inflation"], c: 1},
+                {q: "Which is a 'Demerit Good'?", a: ["Vaccines", "Books", "Cigarettes", "Solar Panels"], c: 2},
+                {q: "Information failure occurs when consumers...", a: ["Know everything", "Are irrational", "Do not know the full costs/benefits", "Have too much money"], c: 2},
+                {q: "A tax on demerit goods aims to...", a: ["Increase supply", "Shift demand right", "Internalize the externality", "Lower prices"], c: 2},
+                {q: "A subsidy on solar panels will...", a: ["Shift supply right", "Shift supply left", "Raise prices", "Cause shortage"], c: 0},
+                {q: "Regulation to reduce pollution includes...", a: ["Subsidies", "Bans and Limits", "Free markets", "Lowering taxes"], c: 1},
+                {q: "Tradable pollution permits allow firms to...", a: ["Pollute infinitely", "Buy and sell the right to pollute", "Avoid taxes", "Hide emissions"], c: 1},
+                {q: "Monopolies cause market failure by...", a: ["Lowering prices", "Restricting output to raise prices", "Increasing efficiency", "Creating competition"], c: 1},
+                {q: "The abuse of monopoly power leads to...", a: ["Welfare loss", "Social optimum", "Lower prices", "Perfect competition"], c: 0},
+                {q: "What is the Social Optimum point?", a: ["MPC = MPB", "MSC = MSB", "TR = TC", "Price = 0"], c: 1},
+                {q: "In a free market, merit goods are...", a: ["Over-provided", "Under-provided", "Banned", "Taxed"], c: 1},
+                {q: "In a free market, demerit goods are...", a: ["Over-consumed", "Under-consumed", "Expensive", "ignored"], c: 0},
+                {q: "Which policy corrects a positive externality?", a: ["Tax", "Subsidy", "Fine", "Minimum Price"], c: 1},
+                {q: "Minimum prices are used to...", a: ["Encourage consumption", "Discourage consumption of demerit goods", "Help monopolies", "Reduce inflation"], c: 1},
+                {q: "Maximum prices often lead to...", a: ["Surplus", "Shortage", "Equilibrium", "Profit"], c: 1},
+                {q: "Resource depletion is caused by...", a: ["Sustainable use", "Over-extraction of non-renewables", "Recycling", "Planting trees"], c: 1},
+                {q: "The 'tragedy of the commons' refers to...", a: ["Private property", "Overuse of shared resources", "Government success", "Monopoly power"], c: 1},
+                {q: "Immobility of labor contributes to market failure because...", a: ["Workers cannot move to where jobs are", "Wages are too high", "Everyone is employed", "Transport is free"], c: 0},
+                {q: "Which is an example of information failure?", a: ["Buying a lemon (bad car) unknowingly", "Buying bread", "Paying taxes", "Using a park"], c: 0},
+                {q: "Nationalization is...", a: ["Selling state assets", "Government taking over a private industry", "Reducing taxes", "Free trade"], c: 1},
+                {q: "Privatization aims to increase...", a: ["Inefficiency", "Bureaucracy", "Efficiency and Competition", "Public spending"], c: 2},
+                {q: "A negative externality shifts the MSC curve...", a: ["Below MPC", "Above/Left of MPC", "To the right", "Nowhere"], c: 1},
+                {q: "A positive externality shifts the MSB curve...", a: ["Below MPB", "Above/Right of MPB", "Left", "Down"], c: 1},
+                {q: "To reduce traffic congestion, a government might use...", a: ["Road pricing/Tolls", "Subsidizing cars", "Removing speed limits", "Lowering fuel tax"], c: 0},
+                {q: "Government failure occurs when...", a: ["The market fails", "Government intervention makes things worse", "Firms go bankrupt", "Taxes are paid"], c: 1},
+                {q: "Which is NOT a public good?", a: ["National Defense", "Lighthouse", "Apple", "Street Light"], c: 2},
+                {q: "Asymmetric information means...", a: ["Both sides know the same", "One party knows more than the other", "No one knows anything", "Perfect knowledge"], c: 1},
+                {q: "Indirect taxes are levied on...", a: ["Income", "Expenditure/Goods", "Profits", "Wealth"], c: 1},
+                {q: "Who pays the majority of a tax if demand is inelastic?", a: ["Producer", "Consumer", "Government", "Foreigners"], c: 1},
+                {q: "Who pays the majority of a tax if demand is elastic?", a: ["Producer", "Consumer", "Government", "Foreigners"], c: 0},
+                {q: "Subsidies are paid by...", a: ["Consumers", "The Government", "Firms", "Banks"], c: 1},
+                {q: "The purpose of a buffer stock scheme is to...", a: ["Stabilize prices", "Increase volatility", "Bankrupt farmers", "Reduce food supply"], c: 0},
+                {q: "Occupational immobility is caused by...", a: ["Lack of skills/training", "High house prices", "Family ties", "Visa issues"], c: 0},
+                {q: "Geographical immobility is caused by...", a: ["Lack of skills", "High house prices/Family ties", "Laziness", "Education"], c: 1},
+                {q: "A monopolist maximizes profit by...", a: ["Producing where P=MC", "Producing where MR=MC", "Producing infinite goods", "Giving goods away"], c: 1},
+                {q: "Social efficiency is achieved when...", a: ["Externalities are ignored", "Externalities are internalized", "Taxes are zero", "Monopolies exist"], c: 1},
+                {q: "Cost-Benefit Analysis (CBA) is used to...", a: ["Calculate profit", "Assess social costs and benefits of projects", "Determine income tax", "Audit banks"], c: 1},
+                {q: "A shortage of public goods is a sign of...", a: ["Market Failure", "Government Success", "High Efficiency", "Perfect Competition"], c: 0},
+                {q: "If social cost > private cost, there is a...", a: ["Positive Externality", "Negative Externality", "Subsidy", "Profit"], c: 1},
+                {q: "If social benefit > private benefit, there is a...", a: ["Positive Externality", "Negative Externality", "Tax", "Loss"], c: 0},
+                {q: "The government provides merit goods to...", a: ["Make money", "Increase equality and consumption", "Reduce consumption", "Stop trade"], c: 1}
+            ]
+        },
+        "8. Money & Banking": {
+            boss: { name: "LIQUIDITY LICH", hp: 1100, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/l2Je2skI6VOThKoNu/giphy.gif" },
+            questions: [
+                {q: "Money must be...", a: ["Heavy", "Divisible", "Unlimited", "Fragile"], c: 1},
+                {q: "Lender of last resort is the...", a: ["Local bank", "Central bank", "World bank", "Loan shark"], c: 1},
+                {q: "Real interest rate is...", a: ["Nominal - Inflation", "Nominal + Inflation", "Tax rate", "Fixed rate"], c: 0},
+                {q: "Stock exchanges allow...", a: ["Printing money", "Trading shares", "Setting taxes", "Exporting goods"], c: 1},
+                {q: "Inflation erodes money's...", a: ["Weight", "Purchasing power", "Color", "Divisibility"], c: 1},
+                {q: "Barter requires...", a: ["Money", "Double coincidence of wants", "A bank", "Gold"], c: 1},
+                {q: "Which is NOT a function of money?", a: ["Medium of exchange", "Store of value", "Unit of account", "Unlimited supply"], c: 3},
+                {q: "Durability means money must...", a: ["Last a long time", "Be heavy", "Be shiny", "Be edible"], c: 0},
+                {q: "Portability means money must be...", a: ["Easy to carry", "Heavy", "Fixed", "Digital only"], c: 0},
+                {q: "Scarcity of money ensures...", a: ["It has no value", "It retains value", "Inflation", "Deflation"], c: 1},
+                {q: "Legal tender is...", a: ["Foreign cash", "Money accepted by law", "BitCoin", "Cheques"], c: 1},
+                {q: "Intrinsic value means...", a: ["Value of the material (e.g. Gold)", "Face value", "Paper value", "Zero value"], c: 0},
+                {q: "Fiat money has value because...", a: ["It is gold", "Govt says so/Trust", "It is rare", "It is edible"], c: 1},
+                {q: "The Central Bank's main role is...", a: ["Profit", "Price Stability/Monetary Policy", "Lending to people", "Printing stocks"], c: 1},
+                {q: "Commercial banks mainly...", a: ["Print money", "Accept deposits/Lend", "Set tax rates", "Control inflation"], c: 1},
+                {q: "Interest is the...", a: ["Price of money", "Price of gold", "Tax on money", "Wage of labor"], c: 0},
+                {q: "High interest rates encourage...", a: ["Borrowing", "Spending", "Saving", "Investment"], c: 2},
+                {q: "Low interest rates encourage...", a: ["Saving", "Borrowing/Spending", "Deflation", "Unemployment"], c: 1},
+                {q: "Disposable income is...", a: ["Gross income", "Income after tax", "Savings", "Debt"], c: 1},
+                {q: "The savings ratio is...", a: ["Savings/Income", "Debt/Income", "Tax/Income", "Spend/Income"], c: 0},
+                {q: "Collateral is...", a: ["Interest", "Asset to secure a loan", "Money", "Profit"], c: 1},
+                {q: "A mortgage is a loan for...", a: ["Car", "Property/House", "Holiday", "Food"], c: 1},
+                {q: "Overdraft is...", a: ["Saving too much", "Withdrawing more than is in account", "A tax", "A bonus"], c: 1},
+                {q: "Credit cards allow...", a: ["Free money", "Buy now, pay later", "Savings", "Higher wages"], c: 1},
+                {q: "Bad debt is...", a: ["Paid off", "Unlikely to be repaid", "Small debt", "Government debt"], c: 1},
+                {q: "Liquidity refers to...", a: ["Water", "How easily asset turns to cash", "Gold", "Debt"], c: 1},
+                {q: "The most liquid asset is...", a: ["House", "Cash", "Car", "Stocks"], c: 1},
+                {q: "Inflation helps...", a: ["Savers", "Borrowers (Debtors)", "Pensioners", "Workers"], c: 1},
+                {q: "Deflation hurts...", a: ["Savers", "Borrowers (real debt rises)", "Banks", "Consumers"], c: 1},
+                {q: "Wage-price spiral is...", a: ["Wages rise -> Prices rise -> Wages rise", "Prices fall", "Wages fall", "Stable economy"], c: 0},
+                {q: "Which group suffers most from inflation?", a: ["Fixed income earners", "Borrowers", "Rich", "Firms"], c: 0},
+                {q: "Hyperinflation is caused by...", a: ["Too much supply", "Printing too much money", "High taxes", "Low demand"], c: 1},
+                {q: "Stagflation is...", a: ["High growth, low inflation", "High inflation, high unemployment", "Low inflation, low unemployment", "Boom"], c: 1},
+                {q: "Base rate is set by...", a: ["Commercial Bank", "Central Bank", "Government", "Market"], c: 1},
+                {q: "Quantitative Easing (QE) involves...", a: ["Raising rates", "Central bank buying assets to inject money", "Printing cash only", "Taxing"], c: 1},
+                {q: "A run on the bank happens when...", a: ["Everyone deposits", "Everyone withdraws at once", "Bank runs fast", "Profits rise"], c: 1},
+                {q: "Deposit insurance protects...", a: ["Banks", "Savers", "Borrowers", "Govt"], c: 1},
+                {q: "Cryptocurrency is...", a: ["Fiat money", "Digital decentralized currency", "Central bank money", "Illegal"], c: 1},
+                {q: "Financial deregulation led to...", a: ["Less risk", "More competition/risk", "Fewer banks", "Less trade"], c: 1},
+                {q: "The primary market is for...", a: ["Old shares", "New share issues (IPOs)", "Gold", "Food"], c: 1},
+                {q: "The secondary market is for...", a: ["New shares", "Existing shares", "Goods", "Services"], c: 1},
+                {q: "Dividends are...", a: ["Interest", "Share of profits paid to shareholders", "Taxes", "Wages"], c: 1},
+                {q: "Capital gain is...", a: ["Loss", "Profit from selling asset at higher price", "Interest", "Rent"], c: 1},
+                {q: "A bear market means prices are...", a: ["Rising", "Falling", "Stable", "Jumping"], c: 1},
+                {q: "A bull market means prices are...", a: ["Rising", "Falling", "Stable", "Flat"], c: 0},
+                {q: "Speculation involves...", a: ["Safe saving", "High risk trading for profit", "Buying bonds", "Insurance"], c: 1},
+                {q: "National Debt is...", a: ["Private debt", "Total govt debt accumulated", "Yearly deficit", "Bank debt"], c: 1},
+                {q: "A bond is...", a: ["A tax", "An IOU/Loan to govt or firm", "A share", "A gift"], c: 1},
+                {q: "Coupon rate is...", a: ["Tax rate", "Interest paid on a bond", "Inflation", "Growth"], c: 1},
+                {q: "M1 money supply includes...", a: ["Houses", "Cash and checking deposits", "Gold", "Stocks"], c: 1}
+            ]
+        },
+        "9. Production & Costs": {
+            boss: { name: "MARGINAL MONSTER", hp: 1200, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/12UOLiIWP0zT0I/giphy.gif" },
+            questions: [
+                {q: "Total Cost = ", a: ["Fixed + Variable", "Fixed - Variable", "Price x Quantity", "Marginal x 2"], c: 0},
+                {q: "Average Cost = ", a: ["TC / Quantity", "TC x Quantity", "Price - Profit", "Fixed Cost"], c: 0},
+                {q: "Labor intensive means...", a: ["More machines", "More workers", "More land", "More tax"], c: 1},
+                {q: "Revenue is...", a: ["Profit - Cost", "Price x Quantity", "Fixed + Variable", "Tax"], c: 1},
+                {q: "Profit is...", a: ["TR - TC", "TR + TC", "Price x Q", "Average Cost"], c: 0},
+                {q: "Fixed costs...", a: ["Change with output", "Do not change with output", "Are zero", "Are variable"], c: 1},
+                {q: "Variable costs...", a: ["Stay same", "Change with output", "Are rent", "Are salary"], c: 1},
+                {q: "Marginal cost is...", a: ["Total cost", "Cost of one extra unit", "Average cost", "Fixed cost"], c: 1},
+                {q: "Economies of scale cause AC to...", a: ["Rise", "Fall", "Stay same", "Double"], c: 1},
+                {q: "Diseconomies of scale cause AC to...", a: ["Rise", "Fall", "Stay same", "Zero"], c: 0},
+                {q: "Break-even point is where...", a: ["TR = TC", "TR > TC", "TR < TC", "Profit is max"], c: 0},
+                {q: "Capital intensive means...", a: ["More workers", "More machinery/tech", "More land", "More cash"], c: 1},
+                {q: "Productivity is...", a: ["Total Output", "Output per unit of input", "Total Cost", "Profit"], c: 1},
+                {q: "Division of labor leads to...", a: ["Slower work", "Specialization", "High costs", "Less boredom"], c: 1},
+                {q: "Average Fixed Cost (AFC) curve slopes...", a: ["Up", "Down continuously", "Horizontal", "Vertical"], c: 1},
+                {q: "The short run is when...", a: ["All factors variable", "At least one factor fixed", "No time", "1 year"], c: 1},
+                {q: "The long run is when...", a: ["One factor fixed", "All factors variable", "10 years", "Forever"], c: 1},
+                {q: "Law of Diminishing Returns happens in...", a: ["Short run", "Long run", "Market", "Bank"], c: 0},
+                {q: "Total Variable Cost starts at...", a: ["Zero", "Fixed Cost", "100", "Infinity"], c: 0},
+                {q: "Total Cost curve starts at...", a: ["Zero", "Fixed Cost level", "Variable Cost", "Bottom"], c: 1},
+                {q: "Profit maximization rule is...", a: ["MC = MR", "AC = AR", "TR = TC", "P = 0"], c: 0},
+                {q: "Sales maximization is...", a: ["Highest Price", "Highest Volume", "Highest Profit", "Lowest Cost"], c: 1},
+                {q: "Purchasing economy of scale is...", a: ["Bulk buying discount", "Better machines", "Lower interest", "Better managers"], c: 0},
+                {q: "Financial economy of scale is...", a: ["Bulk buying", "Cheaper loans/interest", "Better ads", "Robots"], c: 1},
+                {q: "Managerial economy of scale is...", a: ["Specialist managers", "Bulk buying", "Cheaper loans", "Machines"], c: 0},
+                {q: "Technical economy of scale is...", a: ["Specialist managers", "Advanced machinery", "Loans", "Ads"], c: 1},
+                {q: "Risk-bearing economy is...", a: ["Spreading risk/Diversification", "Taking risks", "Insurance", "Gambling"], c: 0},
+                {q: "External economies of scale happen when...", a: ["Firm grows", "Industry grows", "Firm shrinks", "Tax rises"], c: 1},
+                {q: "Integration means...", a: ["Separation", "Merging of firms", "Closing down", "Firing"], c: 1},
+                {q: "Horizontal integration is...", a: ["Same stage, same industry", "Different stage", "Different industry", "Bank"], c: 0},
+                {q: "Vertical integration (Forward) is...", a: ["Buying supplier", "Buying customer/retailer", "Buying competitor", "Buying bank"], c: 1},
+                {q: "Vertical integration (Backward) is...", a: ["Buying supplier", "Buying customer", "Buying competitor", "Buying bank"], c: 0},
+                {q: "Conglomerate integration is...", a: ["Same industry", "Unrelated industries", "Same stage", "Supplier"], c: 1},
+                {q: "Organic growth is...", a: ["Mergers", "Internal expansion", "Takeovers", "Buying firms"], c: 1},
+                {q: "Inorganic growth is...", a: ["Internal", "Mergers/Takeovers", "Selling", "Closing"], c: 1},
+                {q: "A benefit of small firms is...", a: ["Economies of scale", "Personal service/Flexibility", "High funds", "Global reach"], c: 1},
+                {q: "A benefit of large firms is...", a: ["Personal service", "Economies of scale", "Niche market", "Low funds"], c: 1},
+                {q: "Sunk costs are...", a: ["Recoverable", "Irrecoverable costs", "Future costs", "Profits"], c: 1},
+                {q: "Average Revenue (AR) is usually the...", a: ["Cost", "Price", "Profit", "Loss"], c: 1},
+                {q: "Total Revenue curve is usually...", a: ["Inverted U-shape (or linear)", "U-shape", "Flat", "Vertical"], c: 0},
+                {q: "Marginal Product is...", a: ["Total output", "Extra output from 1 extra worker", "Average output", "Cost"], c: 1},
+                {q: "Explicit costs are...", a: ["Direct payments (Wages/Rent)", "Opportunity costs", "Hidden", "Future"], c: 0},
+                {q: "Implicit costs are...", a: ["Direct payments", "Opportunity costs", "Receipts", "Taxes"], c: 1},
+                {q: "Accounting profit is...", a: ["TR - Explicit Cost", "TR - (Explicit + Implicit)", "Revenue", "Zero"], c: 0},
+                {q: "Economic profit is...", a: ["TR - Explicit Cost", "TR - (Explicit + Implicit)", "Accounting Profit", "High"], c: 1},
+                {q: "Satisficing means...", a: ["Maximizing profit", "Doing 'just enough' to satisfy stakeholders", "Losing money", "Closing"], c: 1},
+                {q: "Which industry is Primary?", a: ["Farming/Mining", "Car making", "Banking", "Research"], c: 0},
+                {q: "Which industry is Secondary?", a: ["Farming", "Manufacturing/Construction", "Retail", "IT"], c: 1},
+                {q: "Which industry is Tertiary?", a: ["Mining", "Factory", "Services/Retail", "Research"], c: 2},
+                {q: "Which industry is Quaternary?", a: ["Farming", "Factory", "Shop", "Information/R&D"], c: 3}
+            ]
+        },
+        "10. Labour Markets": {
+            boss: { name: "STRIKE SHADOW", hp: 1300, img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExNHJ6eXZ6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6Znh6JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/l2JdZOv8rL6SsfZf2/giphy.gif" },
+            questions: [
+                {q: "Demand for labor is...", a: ["Direct", "Derived", "Fixed", "Infinite"], c: 1},
+                {q: "Minimum wage can cause...", a: ["Higher profit", "Unemployment", "Lower prices", "Efficiency"], c: 1},
+                {q: "Wages are the price of...", a: ["Land", "Labor", "Capital", "Enterprise"], c: 1},
+                {q: "Specialization leads to...", a: ["Boredom but efficiency", "Lower output", "Higher costs", "Equality"], c: 0},
+                {q: "The labor force includes...", a: ["Children", "Employed + Unemployed", "Only the rich", "Retired people"], c: 1},
+                {q: "A trade union helps workers by...", a: ["Lowering wages", "Collective bargaining", "Firing them", "Closing firms"], c: 1},
+                {q: "Which factor increases labor demand?", a: ["Lower productivity", "Higher productivity", "Higher wages", "Recession"], c: 1},
+                {q: "Which factor decreases labor demand?", a: ["Boom", "New tech replacing workers", "Lower wages", "High demand"], c: 1},
+                {q: "Labor supply increases if...", a: ["Wages fall", "Population rises", "Benefits rise", "Taxes rise"], c: 1},
+                {q: "Higher income tax might cause...", a: ["More work", "Disincentive to work", "Higher wages", "More jobs"], c: 1},
+                {q: "Net pay is...", a: ["Gross pay", "Gross pay minus deductions", "Bonus", "Tax"], c: 1},
+                {q: "Gross pay is...", a: ["Pay before deductions", "Pay after tax", "Pension", "Net pay"], c: 0},
+                {q: "A 'Strike' is...", a: ["Working harder", "Refusing to work", "Quitting", "Getting fired"], c: 1},
+                {q: "Work-to-rule means...", a: ["Doing extra", "Doing only bare minimum contract", "Breaking rules", "Striking"], c: 1},
+                {q: "Go-slow means...", a: ["Working faster", "Working deliberately slowly", "Stopping work", "Running"], c: 1},
+                {q: "Arbitration is...", a: ["Fighting", "Independent judge settling dispute", "Striking", "Ignoring"], c: 1},
+                {q: "Gender wage gap is caused by...", a: ["Equality", "Discrimination/Career breaks", "Laws", "Luck"], c: 1},
+                {q: "Human capital is...", a: ["Machines", "Skills/Education of workers", "Money", "Land"], c: 1},
+                {q: "Mobility of labor refers to...", a: ["Transport", "Ease of changing job/location", "Walking", "Driving"], c: 1},
+                {q: "Occupational immobility is...", a: ["Cannot move house", "Lack of skills for new job", "No bus", "Too old"], c: 1},
+                {q: "Geographical immobility is...", a: ["Lack of skills", "Cannot move location (Housing costs)", "No passport", "Lazy"], c: 1},
+                {q: "The participation rate is...", a: ["% of working age people in workforce", "Unemployment rate", "Tax rate", "Interest rate"], c: 0},
+                {q: "High unemployment benefits may...", a: ["Increase supply", "Reduce incentive to work", "Create jobs", "Lower taxes"], c: 1},
+                {q: "A closed shop is...", a: ["Open to all", "Compulsory union membership (often illegal)", "A shop", "A factory"], c: 1},
+                {q: "Single union agreement is...", a: ["No unions", "One union represents all workers", "Many unions", "Illegal"], c: 1},
+                {q: "Derived demand means labor is needed for...", a: ["Its own sake", "Producing goods/services", "Fun", "Charity"], c: 1},
+                {q: "Elasticity of demand for labor measures...", a: ["Responsiveness of DL to wage change", "Supply", "Profit", "Output"], c: 0},
+                {q: "If labor is easily replaced by capital, DL is...", a: ["Inelastic", "Elastic", "Unitary", "Zero"], c: 1},
+                {q: "If wages are a small % of costs, DL is...", a: ["Inelastic", "Elastic", "High", "Low"], c: 0},
+                {q: "Elasticity of supply of labor measures...", a: ["Responsiveness of SL to wage change", "Demand", "Jobs", "Tax"], c: 0},
+                {q: "High skills/training time makes SL...", a: ["Elastic", "Inelastic", "Perfect", "Quick"], c: 1},
+                {q: "Backward bending supply curve shows...", a: ["Workers working less at very high wages", "More work", "Less pay", "No work"], c: 0},
+                {q: "Substitution effect (wages) means...", a: ["Work is cheaper", "Opp. cost of leisure rises -> Work more", "Work less", "Retire"], c: 1},
+                {q: "Income effect (wages) means...", a: ["Need to work more", "Target income reached -> Work less", "Earn less", "Spend less"], c: 1},
+                {q: "Monopsony is...", a: ["One seller", "One buyer of labor", "Many buyers", "Perfect market"], c: 1},
+                {q: "A monopsonist can...", a: ["Pay higher wages", "Pay lower wages/exploit", "Hire everyone", "Close down"], c: 1},
+                {q: "Minimum wage is a...", a: ["Price ceiling", "Price floor", "Tax", "Subsidy"], c: 1},
+                {q: "Piece rate encourages...", a: ["Quality", "Quantity/Speed", "Laziness", "Safety"], c: 1},
+                {q: "Time rate pays for...", a: ["Output", "Hours worked", "Sales", "Profit"], c: 1},
+                {q: "Performance-related pay links...", a: ["Age", "Targets/Results", "Height", "Attendance"], c: 1},
+                {q: "Fringe benefits are...", a: ["Wages", "Non-monetary perks (Car, Gym)", "Taxes", "Fines"], c: 1},
+                {q: "Division of labor causes...", a: ["Independence", "Interdependence", "No trade", "High cost"], c: 1},
+                {q: "Cyclical unemployment is due to...", a: ["Seasons", "Low aggregate demand", "Skills", "Robots"], c: 1},
+                {q: "Structural unemployment is due to...", a: ["Low demand", "Industrial decline/Automation", "Winter", "Quitting"], c: 1},
+                {q: "Frictional unemployment is...", a: ["Search time between jobs", "Recession", "Sickness", "Strikes"], c: 0},
+                {q: "Seasonal unemployment is...", a: ["Permanent", "Temporary (e.g. Tourism)", "Serious", "Fatal"], c: 1},
+                {q: "Full employment is...", a: ["0% unemployed", "3-4% unemployed (Natural rate)", "Everyone working", "No retirees"], c: 1},
+                {q: "Real wage is...", a: ["Nominal wage", "Wage adjusted for inflation", "Total pay", "Tax"], c: 1},
+                {q: "Nominal wage is...", a: ["Real wage", "Money wage unadjusted", "Goods", "Services"], c: 1},
+                {q: "Brain drain hurts...", a: ["Developing countries", "Developed countries", "No one", "Robots"], c: 0}
+            ]
+        }
+    };
+
+    // --- 2. GAME ENGINE ---
+
+    let activeQ = [];
+    let turn = 0;
+    let turnCount = 0;
+    let timer;
+    let timeLeft = 20;
+    let round = 1;
+    let currentCategory = "";
+    
+    let currentBoss = { hp: 100, maxHp: 100, baseHp: 100, name: "", img: "" };
+    
+    let isGambling = false;
+    let teams = [
+        {id:1, hp:100, pb:200, alive:true, av: "https://api.dicebear.com/7.x/pixel-art/svg?seed=1"},
+        {id:2, hp:100, pb:200, alive:true, av: "https://api.dicebear.com/7.x/pixel-art/svg?seed=2"},
+        {id:3, hp:100, pb:200, alive:true, av: "https://api.dicebear.com/7.x/pixel-art/svg?seed=3"},
+        {id:4, hp:100, pb:200, alive:true, av: "https://api.dicebear.com/7.x/pixel-art/svg?seed=4"}
+    ];
+
+    window.onload = function() {
+        const list = document.getElementById('menu-list');
+        Object.keys(IGCSE_BANK).forEach(cat => {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.innerHTML = cat;
+            b.onclick = () => initGame(cat);
+            list.appendChild(b);
+        });
+    };
+
+    function initGame(cat) {
+        currentCategory = cat;
+        activeQ = [...IGCSE_BANK[cat].questions];
+        
+        let rawBoss = IGCSE_BANK[cat].boss;
+        currentBoss.name = rawBoss.name;
+        currentBoss.img = rawBoss.img;
+        currentBoss.baseHp = rawBoss.hp;
+        
+        startRound(1);
+        
+        document.getElementById('menu-screen').style.display = 'none';
+        document.getElementById('game-ui').style.display = 'block';
+        document.getElementById('boss-music').play();
+    }
+
+    function startRound(r) {
+        round = r;
+        document.getElementById('round-display').innerText = `ROUND ${round}/3`;
+        
+        // Multipliers (Base: 1x, 1.5x, 2x) with 25% Nerf (0.75)
+        let multiplier = (1 + ((round - 1) * 0.5)) * 0.75;
+        
+        currentBoss.maxHp = Math.floor(currentBoss.baseHp * multiplier);
+        currentBoss.hp = currentBoss.maxHp;
+        
+        document.getElementById('boss-img').src = currentBoss.img;
+        document.getElementById('boss-name').innerText = currentBoss.name + (round > 1 ? ` (LVL ${round})` : "");
+        
+        updateUI();
+        loadQ();
+    }
+
+    function startTimer() {
+        clearInterval(timer);
+        let hpRatio = currentBoss.hp / currentBoss.maxHp;
+        
+        // R1: 20->11, R2: 18->11, R3: 15->10 (Using your logic + smoothing)
+        let maxT = round === 1 ? 20 : (round === 2 ? 18 : 15);
+        let minT = round === 1 ? 11 : (round === 2 ? 11 : 10);
+        
+        timeLeft = Math.max(minT, Math.floor(minT + ((maxT - minT) * hpRatio)));
+        document.getElementById('time-left').innerText = timeLeft;
+        
+        timer = setInterval(() => {
+            timeLeft--;
+            document.getElementById('time-left').innerText = timeLeft;
+            if (timeLeft <= 0) { clearInterval(timer); handleAnswer(false); }
+        }, 1000);
+    }
+
+    function toggleGamble() {
+        isGambling = !isGambling;
+        document.getElementById('gamble-btn').style.background = isGambling ? "#f56565" : "#d69e2e";
+    }
+
+    // --- LIFELINES ---
+    function buyTime() { if (teams[turn].pb >= 100) { teams[turn].pb -= 100; timeLeft += 20; updateUI(); } }
+    function buyHP() { if (teams[turn].pb >= 150) { teams[turn].pb -= 150; teams[turn].hp = Math.min(100, teams[turn].hp + 10); updateUI(); } }
+    function skipTurn() { if (teams[turn].pb >= 50) { teams[turn].pb -= 50; clearInterval(timer); nextTurn(); } }
+    
+    function buyRevive() {
+        let deadTeams = teams.filter(t => !t.alive);
+        if (deadTeams.length > 0 && teams[turn].pb >= 1000) {
+            teams[turn].pb -= 1000;
+            let reviveTarget = deadTeams[0];
+            reviveTarget.alive = true;
+            reviveTarget.hp = 50;
+            document.getElementById('log').innerText = `TEAM ${reviveTarget.id} REVIVED!`;
+            updateUI();
+        }
+    }
+
+    function loadQ() {
+        if (!teams.some(t => t.alive)) { showOverlay("GAME OVER", "zombie.png"); setTimeout(() => endGame("TOTAL DEFEAT"), 3000); return; }
+        
+        while(!teams[turn].alive) { turn = (turn + 1) % 4; }
+        
+        // RANDOM TAX EVENT (15% Chance)
+        if (Math.random() < 0.15) {
+             document.getElementById('event-banner').style.display = 'block';
+             teams.forEach(t => { if(t.alive) t.pb = Math.max(0, t.pb - 50); });
+             setTimeout(() => { document.getElementById('event-banner').style.display = 'none'; }, 3000);
+        }
+
+        isGambling = false;
+        document.getElementById('gamble-btn').style.background = "#d69e2e";
+        document.getElementById('revive-btn').style.display = (teams.some(t => !t.alive) && teams[turn].pb >= 1000) ? 'block' : 'none';
+
+        startTimer();
+        
+        if (activeQ.length === 0) activeQ = [...IGCSE_BANK[currentCategory].questions]; 
+        const q = activeQ.splice(Math.floor(Math.random() * activeQ.length), 1)[0];
+        
+        document.getElementById('turn-label').innerText = "TEAM " + (turn + 1);
+        document.getElementById('q-text').innerText = q.q;
+        
+        const area = document.getElementById('opt-area');
+        area.innerHTML = '';
+        
+        let options = [...q.a];
+        let correctText = q.a[q.c];
+        if (currentBoss.hp < (currentBoss.maxHp * 0.5)) options.sort(() => Math.random() - 0.5);
+
+        options.forEach((opt) => {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.innerText = opt;
+            b.onclick = () => { clearInterval(timer); handleAnswer(opt === correctText); };
+            area.appendChild(b);
+        });
+        updateUI();
+    }
+
+    function handleAnswer(correct) {
+        let mult = isGambling ? 2 : 1;
+        if(correct) {
+            let r = Math.random();
+            let dmg = 0;
+            let type = "MISS";
+
+            // UPDATED RNG LOGIC
+            if (r < 0.05) { dmg = 0; type = "MISS (0 DMG)"; }
+            else if (r < 0.30) { dmg = 25; type = "BLOCKED (25 DMG)"; }
+            else if (r < 0.80) { dmg = 50; type = "HIT (50 DMG)"; }
+            else { dmg = 75; type = "CRITICAL (75 DMG)"; }
+
+            let totalDmg = dmg * mult;
+            currentBoss.hp -= totalDmg;
+            teams[turn].pb += (150 * mult); // Reward for correct answer
+            
+            document.getElementById('log').innerText = `${type} ${isGambling ? '(x2 Gamble!)' : ''}`;
+
+            if (currentBoss.hp <= 0) {
+                currentBoss.hp = 0;
+                teams[turn].pb += 500;
+                handleBossDefeat();
+                return;
+            }
+        } else {
+            let dmgTaken = 50 * mult;
+            teams[turn].hp -= dmgTaken;
+            document.getElementById('log').innerText = `FAIL! Took ${dmgTaken} DMG`;
+            if (teams[turn].hp <= 0) triggerDeath();
+        }
+        nextTurn();
+    }
+
+    function handleBossDefeat() {
+        clearInterval(timer);
+        updateUI();
+        if (round < 3) {
+            showOverlay(`ROUND ${round} COMPLETE`, currentBoss.img);
+            setTimeout(() => {
+                document.getElementById('overlay').style.display = 'none';
+                startRound(round + 1);
+            }, 3000);
+        } else {
+            triggerProudSequence();
+        }
+    }
+
+    function triggerProudSequence() {
+        document.getElementById('game-ui').style.display = 'none';
+        document.getElementById('boss-music').pause();
+        
+        const proudSnd = document.getElementById('proud-snd');
+        proudSnd.currentTime = 0;
+        proudSnd.play();
+        
+        showOverlay("VICTORY!", "proudimage.png");
+        
+        setTimeout(() => {
+            proudSnd.pause();
+            document.getElementById('overlay').style.display = 'none';
+            endGame("CAMPAIGN CONQUERED!");
+        }, 5000);
+    }
+
+    function triggerDeath() {
+        teams[turn].hp = 0; teams[turn].alive = false;
+        document.getElementById('fart-snd').play();
+        showOverlay("ELIMINATED", "zombie.png");
+        setTimeout(() => { document.getElementById('overlay').style.display = 'none'; }, 2000);
+    }
+
+    function showOverlay(text, img) {
+        const ov = document.getElementById('overlay');
+        document.getElementById('overlay-text').innerText = text;
+        document.getElementById('overlay-img').src = img;
+        ov.style.display = 'flex';
+    }
+
+    function nextTurn() { turn = (turn + 1) % 4; setTimeout(loadQ, 1200); }
+
+    function endGame(title) {
+        document.getElementById('game-ui').style.display = 'none';
+        document.getElementById('score-screen').style.display = 'flex';
+        document.getElementById('score-title').innerText = title;
+        document.getElementById('score-body').innerHTML = teams.map(t => `
+            <tr><td>Team ${t.id}</td><td>$${t.pb}</td><td style="color:${t.alive ? '#48bb78' : '#f56565'}">${t.alive ? 'ALIVE' : 'DEAD'}</td></tr>
+        `).join('');
+    }
+
+    function updateUI() {
+        document.getElementById('boss-hp-bar').style.width = (currentBoss.hp / currentBoss.maxHp * 100) + "%";
+        document.getElementById('team-area').innerHTML = teams.map((t, i) => `
+            <div class="team ${i === turn ? 'active' : ''}" style="${!t.alive ? 'opacity:0.3' : ''}">
+                <img src="${t.av}" class="avatar">
+                <div>
+                    <div style="font-weight:bold; font-size:16px;">TEAM ${t.id}</div>
+                    <div class="hp-container"><div class="hp-fill" style="width:${t.hp}%"></div></div>
+                    <div style="font-size:14px; color:#f6e05e;">PB: $${t.pb}</div>
+                </div>
+            </div>
+        `).join('');
+    }
+</script>
+</body>
+</html>
